@@ -1,0 +1,2 @@
+# Verification
+Run python3 -m unittest discover -s tests -v. The suite covers conflict, expiry at 90/91 days, source corrections, duplicate concurrent write deduplication, domain edge cases, field minimization, HTML escaping, clean export and overwrite refusal. A synthetic case produces four independent claim rows, three observations and a two-event application-stage history. Linux Qt WebEngine rendered the actual HTML dossier at five widths. Windows, field accuracy, stakeholder interviews, independent security testing and hosted CI remain unverified.

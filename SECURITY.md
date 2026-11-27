@@ -1,0 +1,2 @@
+# Security
+Use a trusted OS account and private database. Only supported HTTPS source references can be recorded; links are inert text and never fetched. Store public facts and avoid copying identifiers into notes. The operator can edit SQLite directly. File size, evidence dates and text fields have input checks; the application does not authenticate external claims. Share synthetic regression cases privately with the maintainer or use private GitHub vulnerability reporting once enabled.
