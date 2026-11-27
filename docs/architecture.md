@@ -1,0 +1,2 @@
+# A case has more than one claim
+Keep employer registration, official vacancy, recruiter authorization and fee terms independent. A case owns observations and stage events. A new observation can explicitly supersede a prior observation for the same claim. A report is computed as of its review date, with a 90-day currency window. Risk flags from submitted text and a comparison of domain strings are distinct from a human's review of source material. All commands target a private SQLite file. Generated HTML works offline and requires neither scripts nor accounts.
