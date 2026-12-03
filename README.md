@@ -1,6 +1,8 @@
 # RZ Verify
 Keep a research dossier for each internship or job application. Record the specific claim, what a source says, who supplied the observation and when you checked it. A company record, a vacancy listing and an authorized recruiter answer different questions. Conflicting evidence remains visible.
-![Synthetic internship case with conflicting fee evidence](screenshots/dossier.png)
+![Exported dossier showing conflicting fee evidence for the bundled synthetic opportunity](screenshots/dossier.png)
+
+Start with the claim register. Then compare the dated observations beneath it. The HTML export keeps those observations alongside the operator’s assessment for offline review.
 ## Try a synthetic case
 Run from the extracted directory with Python 3.11+. No packages or accounts.
 ```sh
