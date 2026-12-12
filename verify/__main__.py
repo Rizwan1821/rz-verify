@@ -20,6 +20,9 @@ def main():
     new.add_argument("--kind",choices=["job","internship"],default="internship");new.add_argument("--domain",default="");new.add_argument("--sender",default="");new.add_argument("--message-file",type=Path)
     ev=sub.add_parser("evidence");ev.add_argument("case",type=int);ev.add_argument("claim",choices=CLAIMS);ev.add_argument("stance",choices=["supports","contradicts","unverified"]);ev.add_argument("source");ev.add_argument("detail");ev.add_argument("--observed",default=date.today().isoformat());ev.add_argument("--replaces",type=int)
     stage=sub.add_parser("stage");stage.add_argument("case",type=int);stage.add_argument("stage",choices=STAGES)
+    digest = sub.add_parser("digest", help="Print a case fingerprint or compare a trusted copy.")
+    digest.add_argument("case", type=int)
+    digest.add_argument("--expect")
     show=sub.add_parser("show");show.add_argument("case",type=int)
     out=sub.add_parser("export");out.add_argument("case",type=int);out.add_argument("file",type=Path)
     sub.add_parser("list");sub.add_parser("demo")
@@ -35,6 +38,11 @@ def main():
         elif a.action=="stage":db.move(a.case,a.stage);print("Stage recorded.")
         elif a.action=="demo":print("Synthetic case",demo(db))
         elif a.action=="list":print(json.dumps(db.list(),indent=2,ensure_ascii=False))
+        elif a.action == "digest":
+            current = db.report(a.case)["case_sha256"]
+            if a.expect is not None and a.expect.lower() != current:
+                raise ValueError("Case fingerprint mismatch. Review changes before relying on this dossier.")
+            print(current)
         elif a.action=="show":print(json.dumps(db.report(a.case),indent=2,ensure_ascii=False))
         else:
             report=db.report(a.case);suffix=a.file.suffix.lower()

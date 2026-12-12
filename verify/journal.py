@@ -1,5 +1,7 @@
+import hashlib
 import json
 import sqlite3
+from urllib.parse import urlsplit
 from datetime import date
 from pathlib import Path
 from .model import CLAIMS,STAGES,compare_domain,day,email_domain,evaluate,field,hostname,risk_lines,source_url
@@ -8,6 +10,8 @@ class Journal:
     def __init__(self,filename,clock=date.today):
         path=Path(filename)
         path.parent.mkdir(parents=True,exist_ok=True)
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1)):
+            raise ValueError("Choose a regular, unlinked database path in a private directory.")
         self.db=sqlite3.connect(path,timeout=5)
         self.db.row_factory=sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
@@ -54,9 +58,25 @@ class Journal:
     def list(self):
         return [dict(row) for row in self.db.execute("SELECT id,employer,position,category,(SELECT stage FROM stages WHERE case_id=cases.id ORDER BY id DESC LIMIT 1) AS stage FROM cases ORDER BY id DESC")]
     def report(self,case_id):
-        record=self.case(case_id)
-        observations=[dict(row) for row in self.db.execute("SELECT * FROM observations WHERE case_id=? ORDER BY id",(case_id,))]
-        stages=[dict(row) for row in self.db.execute("SELECT stage,at FROM stages WHERE case_id=? ORDER BY id",(case_id,))]
-        flags=json.loads(record.pop("notes"))
-        return dict(case=record,as_of=self.clock().isoformat(),observations=observations,stages=stages,flags=flags,
-                    domains=compare_domain(record["domain"],record["recruiter"]),claims=evaluate(observations,self.clock()))
+        # Use one read transaction so corrections and stages cannot straddle snapshots.
+        with self.db:
+            self.db.execute("BEGIN")
+            record = self.case(case_id)
+            observations = [dict(row) for row in self.db.execute(
+                "SELECT * FROM observations WHERE case_id=? ORDER BY id", (case_id,))]
+            stages = [dict(row) for row in self.db.execute(
+                "SELECT id,stage,at FROM stages WHERE case_id=? ORDER BY id", (case_id,))]
+        material = ["rz-verify-case-v1", record, observations, stages]
+        digest = hashlib.sha256(json.dumps(material, sort_keys=True, separators=(",", ":"),
+                                           ensure_ascii=True).encode("ascii")).hexdigest()
+        today = self.clock()
+        flags = json.loads(record.pop("notes"))
+        for row in stages:
+            del row["id"]
+        for row in observations:
+            host = urlsplit(source_url(row["source"])).hostname
+            row["source_relation"] = compare_domain(record["domain"], host)
+        return dict(case=record, as_of=today.isoformat(), observations=observations,
+                    stages=stages, flags=flags, case_sha256=digest,
+                    domains=compare_domain(record["domain"], record["recruiter"]),
+                    claims=evaluate(observations, today))

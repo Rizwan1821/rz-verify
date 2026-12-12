@@ -38,16 +38,19 @@ def compare_domain(official,sender):
     if not official or not sender:return "Missing a domain for comparison"
     if sender in CONSUMER_DOMAINS or official in CONSUMER_DOMAINS:return "Consumer email domain · independent confirmation needed"
     if official==sender:return "Exact domain string match"
-    if sender.endswith("."+official):return "Recruiter uses a subdomain of supplied domain"
+    if sender.endswith("."+official):return "A subdomain of the supplied domain"
+    if sender.startswith(official+"."):
+        return "Different domain · supplied name appears as a misleading prefix"
+    if any(part.startswith("xn--") for part in sender.split(".")):
+        return "Different internationalized domain · check spelling independently"
     return "Different domain strings · confirm independently"
 def risk_lines(text):
     if len(text)>24000:raise ValueError("Message exceeds 24,000 characters.")
     result=[]
     for i,line in enumerate(text.splitlines(),1):
         clean=line.lower()
-        if re.search(r"\b(no (?:registration |processing )?fee|do not pay|never pay|no payment required)\b",clean):
-            continue
-        if re.search(r"\b(registration fee|processing fee|pay (?:a |the )?deposit|refundable deposit)\b",clean):
+        negated = re.search(r"\b(no (?:registration |processing )?fee|do not pay|never pay|no payment required)\b",clean)
+        if not negated and re.search(r"\b(registration fee|processing fee|pay (?:a |the )?deposit|refundable deposit)\b",clean):
             result.append({"line":i,"kind":"Upfront payment wording"})
         if re.search(r"\b(send|share|submit)\b.{0,30}\b(otp|upi pin|password)\b",clean):
             result.append({"line":i,"kind":"Credential request wording"})

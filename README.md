@@ -21,3 +21,9 @@ python3 -m verify list
 Examples use fictional entities. Use the actual case ID and an independently reviewed public source. Pass --message-file to new for local checks of English payment and credential wording. Only the flag type and line number are retained. Recruiter email is reduced to its domain. To correct source evidence use evidence with --replaces OLD_OBSERVATION_ID. Observations over 90 days old remain in the audit trail and lose current support. For the fees claim, “supports” means the source indicates an upfront fee **is required**. It does not increase a credibility score.
 **Boundaries.** All evidence is reviewed by the local operator. Literal domain comparisons do not establish ownership. This version does not query a government registry, verify employment, rank companies, or publish/moderate community feedback. Website references are printed as inert text. The local owner can modify the underlying DB, so the record is unsuitable as tamper-proof evidence.
 [Operating guide](docs/deployment.md) · [Architecture](docs/architecture.md) · [Tests](docs/testing.md) · [Security](SECURITY.md). MIT. Developed with AI assistance.
+
+## Check a case after a handoff
+
+Run `python3 -m verify digest 1` and keep the 64-character result in a separate, trusted record. Before the next change, run `python3 -m verify digest 1 --expect "$SAVED_DIGEST"` with that earlier value. A mismatch returns exit code 2. Compare both records before accepting a replacement. Legitimate edits also change the digest.
+
+Reports include the case digest, observation and recording dates, and how each source hostname relates to the supplied employer domain. A matching host cannot establish source reliability. Keep the database and exports in a private directory. Existing files remain plaintext. Linked database files are rejected.
