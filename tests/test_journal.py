@@ -72,3 +72,70 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):self.db.move(999,"applied")
         with self.assertRaises(ValueError):self.db.create("X","Y","invalid")
         self.assertEqual(len(self.db.list()),1)
+    def test_fingerprint_ignores_time_and_other_cases(self):
+        self.observe()
+        original = self.db.report(self.id)["case_sha256"]
+        demo(self.db)
+        self.today += timedelta(days=91)
+        self.assertEqual(self.status(), "Evidence needs renewal")
+        self.assertEqual(self.db.report(self.id)["case_sha256"], original)
+
+    def test_fingerprint_covers_superseded_notes_and_stages(self):
+        first = self.observe()
+        self.observe("contradicts", replaces=first)
+        def digest():
+            return self.db.report(self.id)["case_sha256"]
+        before = digest()
+        with self.db.db:
+            self.db.db.execute("UPDATE observations SET detail='Changed' WHERE id=?", (first,))
+        changed = digest()
+        self.assertNotEqual(before, changed)
+        self.db.move(self.id, "closed")
+        self.assertNotEqual(changed, digest())
+
+    def test_cli_fingerprint_and_export(self):
+        import io
+        import os
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        from verify.__main__ import main
+        def command(*args, expected=0):
+            output = io.StringIO()
+            mask = os.umask(0o077)
+            try:
+                with patch.object(sys, "argv", ["verify", "--db", str(self.path), *args]), \
+                     redirect_stdout(output), redirect_stderr(output):
+                    self.assertEqual(main(), expected, output.getvalue())
+            finally:
+                os.umask(mask)
+            return output.getvalue().strip()
+        digest = command("digest", "1")
+        self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        self.assertEqual(command("digest", "1", "--expect", digest), digest)
+        command("stage", "1", "applied")
+        self.assertIn("mismatch", command("digest", "1", "--expect", digest, expected=2))
+        destination = self.path.with_suffix(".json")
+        command("export", "1", str(destination))
+        self.assertEqual(json.loads(destination.read_text())["case_sha256"], command("digest", "1"))
+        command("export", "1", str(destination), expected=2)
+        command("new", "Second", "Role")
+        self.assertEqual(len(json.loads(command("list"))), 2)
+
+    def test_relationship_has_no_effect_on_stance(self):
+        self.db.add(self.id, "company", "unverified", "https://example.org.other.test/",
+                    "Review required", self.today.isoformat())
+        report = self.db.report(self.id)
+        self.assertIn("misleading prefix", document(report))
+        self.assertIn("recorded "+self.today.isoformat(), document(report))
+        self.assertEqual(report["claims"]["company"]["status"], "Unverified claim")
+        self.assertIn("internationalized", compare_domain("example.org", "xn--bcher-kva.example"))
+
+    def test_negated_fee_does_not_mask_credential_request(self):
+        self.assertEqual(risk_lines("No processing fee. Submit your password."),
+                         [{"line": 1, "kind": "Credential request wording"}])
+
+    def test_reject_linked_ledger(self):
+        alias = self.path.with_suffix(".link")
+        alias.hardlink_to(self.path)
+        with self.assertRaises(ValueError):
+            Journal(alias)
