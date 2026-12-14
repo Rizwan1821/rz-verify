@@ -48,11 +48,21 @@ def risk_lines(text):
     if len(text)>24000:raise ValueError("Message exceeds 24,000 characters.")
     result=[]
     for i,line in enumerate(text.splitlines(),1):
-        clean=line.lower()
-        negated = re.search(r"\b(no (?:registration |processing )?fee|do not pay|never pay|no payment required)\b",clean)
-        if not negated and re.search(r"\b(registration fee|processing fee|pay (?:a |the )?deposit|refundable deposit)\b",clean):
+        # Keep negation local, but retain at most one flag of each kind per line.
+        payment = credential = False
+        for clause in re.split(r"[.!?;।—]|\b(?:but|however|yet)\b", line.lower().replace("’", "'")):
+            clean = " ".join(clause.split())
+            for fee in re.finditer(r"\b(?:registration fee|processing fee|pay (?:a |the )?deposit|refundable deposit)\b", clean):
+                if not re.search(r"\b(?:no|never|do not|don't|never pay|don't pay|do not pay)(?: a| the| any)?\s+$", clean[max(0, fee.start()-32):fee.start()]):
+                    payment = True
+                    break
+            for request in re.finditer(r"\b(?:send|share|submit)\b(?=.{0,30}\b(?:otp|upi pin|password)\b)", clean):
+                if not re.search(r"\b(?:never|don't|do not)\s+$", clean[max(0, request.start()-32):request.start()]):
+                    credential = True
+                    break
+        if payment:
             result.append({"line":i,"kind":"Upfront payment wording"})
-        if re.search(r"\b(send|share|submit)\b.{0,30}\b(otp|upi pin|password)\b",clean):
+        if credential:
             result.append({"line":i,"kind":"Credential request wording"})
     return result
 def day(value):

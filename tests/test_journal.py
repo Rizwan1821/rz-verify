@@ -59,6 +59,19 @@ class Evidence(unittest.TestCase):
         self.assertIn("subdomain",compare_domain("example.org","jobs.example.org"))
         self.assertIn("Consumer",compare_domain("gmail.com","gmail.com"))
         self.assertEqual(self.db.report(self.id)["claims"]["company"]["status"],"Missing evidence")
+    def test_independent_requests_on_one_line(self):
+        for sep in (". ", "; ", " but ", ", however ", " — "):
+            with self.subTest(sep=sep):
+                msg = "Hello\nNo registration fee" + sep + "pay a deposit. Pay a deposit."
+                self.assertEqual(risk_lines(msg), [{"line":2, "kind":"Upfront payment wording"}])
+        self.assertEqual(risk_lines("Never share your OTP. Do not submit a password."), [])
+        self.assertEqual(risk_lines("Don't send your UPI PIN, but share your OTP."),
+                         [{"line":1, "kind":"Credential request wording"}])
+        self.assertEqual(risk_lines("Never pay a deposit. No processing fee."), [])
+        self.assertEqual(risk_lines("No refundable deposit. Don’t pay a processing fee."), [])
+        self.assertEqual(risk_lines("No registration fee and pay a deposit."),
+                         [{"line":1, "kind":"Upfront payment wording"}])
+
     def test_fee_negation(self):
         self.assertEqual(risk_lines("No registration fee for this job."),[])
         self.assertEqual(risk_lines("Please pay a deposit.")[0]["line"],1)
